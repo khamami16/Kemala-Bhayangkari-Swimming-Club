@@ -50,7 +50,7 @@ const kelasList=a=>[lvS(a.level||1)].concat(a.sub?[a.sub]:[]).concat(SUB_MASUK[a
 const pelDisp=l=>{const a=String(l.pelatih||'').split(';').map(x=>x.trim()).filter(Boolean);return a.length>1?a.slice(0,-1).join(', ')+' dan '+a[a.length-1]:(a[0]||'Belum ditentukan')};
 const pelFor=(lv,sub)=>PELATIH_SUB[sub]||String((DB.level.find(l=>l.n===lv)||{}).pelatih||'').split(';')[0].trim(); // sub-kelas di Data Atlet
 const VERSI='18 Des 2026, MongoDB';
-const PELATIH_ADMIN=true; // true = pelatih juga melihat menu Pendaftaran dan Administrasi SPP
+const PELATIH_ADMIN=true; // true = pelatih melihat menu Pendaftaran. Administrasi SPP hanya untuk administrator
 const FOTO_WAJIB=false; // true = pelatih wajib mengunggah foto saat check-in
 async function api(action,p={}){
  let r;try{r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,token:TOKEN,...p})});r=await r.json()}catch(x){throw new Error('Tidak bisa terhubung ke server. Periksa koneksi internet.')}
@@ -259,7 +259,7 @@ function prestasi(){
 
 const SN=[['beranda','Beranda','house'],['berita','Berita','newspaper'],['siswa','Data Atlet','users'],['pendaftaran','Pendaftaran','user-plus'],['spp','Administrasi SPP','wallet'],['privat','Kelas Privat','user-round'],['absensi','Absensi','clipboard-check'],['jadwal','Jadwal & Program','calendar-days'],['prestasi','Prestasi','trophy'],['perkembangan','Perkembangan Atlet','trending-up'],['ranking','Ranking Best Time','list-ordered'],['rapor','Rapor','graduation-cap'],['sertifikat','Sertifikat','award'],['kejuaraan','Kejuaraan','megaphone'],['akun','Akun','key-round']];
 const isAd=()=>U.peran==='Administrator';
-const sNav=()=>SN.filter(x=>!['siswa','absensi','jadwal','prestasi'].includes(x[0])&&(x[0]==='akun'?isAd():['pendaftaran','spp'].includes(x[0])?canAdm():true)).map(([k,l,i])=>[k,l||(isAd()?'Absensi Pelatih':'Absen Saya'),i]);
+const sNav=()=>SN.filter(x=>!['siswa','absensi','jadwal','prestasi'].includes(x[0])&&(x[0]==='akun'?isAd():x[0]==='spp'?isAd():x[0]==='pendaftaran'?canAdm():true)).map(([k,l,i])=>[k,l||(isAd()?'Absensi Pelatih':'Absen Saya'),i]);
 const td=(...c)=>'<tr>'+c.map(x=>`<td class="px-4 py-3">${x}</td>`).join('')+'</tr>';
 const T=(hd,rows,id='')=>`<div class="card overflow-x-auto"><table class="w-full min-w-[640px] text-left text-sm"><thead class="bg-slate-100 text-xs font-extrabold text-slate-700"><tr>${hd.map(x=>`<th class="px-4 py-2.5">${x}</th>`).join('')}</tr></thead><tbody id="${id}" class="divide-y divide-slate-200 font-semibold">${rows}</tbody></table></div>`;
 const H=(t,s='')=>`<h1 class="text-2xl font-extrabold">${t}</h1>${s?`<p class="mt-1 text-sm font-semibold text-slate-600">${s}</p>`:''}`;
@@ -719,7 +719,7 @@ function sPrivat(){
  const aksi=p=>{let b='';
   if(p.status==='Diajukan')b+=`<button onclick="setPriv('${p.id}','Disetujui')" class="rounded-lg bg-navy px-3 py-1.5 text-xs font-extrabold text-white">Setujui</button><button onclick="setPriv('${p.id}','Ditolak')" class="rounded-lg border-2 border-red-700 px-3 py-1.5 text-xs font-extrabold text-red-800">Tolak</button>`;
   if(p.status==='Disetujui')b+=`<button onclick="setPriv('${p.id}','Selesai')" class="rounded-lg bg-navy px-3 py-1.5 text-xs font-extrabold text-white">Selesai</button><button onclick="setPriv('${p.id}','Dibatalkan')" class="rounded-lg border-2 border-red-700 px-3 py-1.5 text-xs font-extrabold text-red-800">Batal</button>`;
-  if(canAdm()&&p.bayar!=='Lunas'&&!['Dibatalkan','Ditolak'].includes(p.status))b+=`<button onclick="lunasPriv('${p.id}')" class="rounded-lg bg-aqua px-3 py-1.5 text-xs font-extrabold text-navy">Tandai lunas</button>`;
+  if(isAd()&&p.bayar!=='Lunas'&&!['Dibatalkan','Ditolak'].includes(p.status))b+=`<button onclick="lunasPriv('${p.id}')" class="rounded-lg bg-aqua px-3 py-1.5 text-xs font-extrabold text-navy">Tandai lunas</button>`;
   b+=`<button onclick="kirimPrivWA('${p.id}')" aria-label="Kirim ke orang tua ${esc(p.nama)} lewat WhatsApp" class="inline-flex items-center gap-1 rounded-lg bg-green-700 px-3 py-1.5 text-xs font-extrabold text-white">${ic('message-circle','h-3.5 w-3.5')}WA</button>`;return `<div class="flex flex-wrap gap-1.5">${b}</div>`};
  return `${H('Kelas privat',DB.privat.filter(p=>p.status==='Diajukan').length+' pengajuan menunggu konfirmasi')}
 <div class="scroll-x mt-3 flex gap-2">${PSTAT.map(k=>`<button onclick="go({pvf:'${k}'})" aria-pressed="${f===k}" class="shrink-0 rounded-full border-2 px-4 py-2 text-sm font-bold ${f===k?'border-navy bg-navy text-white':'border-slate-300 bg-white'}">${k}${k!=='Semua'?' ('+DB.privat.filter(p=>p.status===k).length+')':''}</button>`).join('')}</div>
