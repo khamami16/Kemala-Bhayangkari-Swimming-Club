@@ -24,6 +24,21 @@ module.exports = async (req, res) => {
         res.status(200).send(Buffer.from(doc.data, 'base64'));
         return;
       }
+      if (req.query && req.query.cek) { // diagnosis koneksi (tanpa membuka data apa pun)
+        const hasil = { uri_terisi: !!process.env.MONGODB_URI, sync_key_terisi: String(process.env.SYNC_KEY || '').length >= 16, mongo: '' };
+        try {
+          const db = await getDb();
+          await db.raw.command({ ping: 1 });
+          const n = await db.raw.collection('atlet').countDocuments();
+          hasil.mongo = 'terhubung'; hasil.jumlah_atlet = n;
+          if (!n) hasil.catatan = 'Terhubung, tetapi koleksi atlet kosong. Jalankan migrasi data.';
+        } catch (e) {
+          global.__kbscMongo = null;
+          hasil.mongo = 'GAGAL: ' + String(e.message || e).replace(/mongodb(\+srv)?:\/\/[^\s]+/g, '[uri]').slice(0, 220);
+        }
+        res.status(200).json({ ok: true, data: hasil });
+        return;
+      }
       res.status(200).json({ ok: true, data: 'API Kemala Bhayangkari Swimming Club aktif' });
       return;
     }
