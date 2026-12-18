@@ -1,9 +1,0 @@
-{
-  "name": "kbsc-api",
-  "version": "1.0.0",
-  "private": true,
-  "description": "Kemala Bhayangkari Swimming Club - API (Vercel + MongoDB Atlas)",
-  "engines": { "node": ">=18" },
-  "scripts": { "migrasi": "node scripts/migrasi.js", "test": "node test/test.js" },
-  "dependencies": { "mongodb": "^6.8.0" }
-}
