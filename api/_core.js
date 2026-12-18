@@ -77,6 +77,9 @@ function needAdmin_(u) {
   if (u.peran === 'Administrator' || (u.peran === 'Pelatih' && CFG.PELATIH_BOLEH_ADMINISTRASI)) return;
   throw new Error('Hanya administrator yang diizinkan.');
 }
+function needAdminSaja_(u) { // SPP dan pembayaran: hanya administrator, pelatih tidak boleh
+  if (u.peran !== 'Administrator') throw new Error('Hanya administrator yang diizinkan.');
+}
 function needStaf_(u, pesan) { if (u.peran === 'Atlet') throw new Error(pesan || 'Tidak diizinkan.'); }
 
 // ---------- Pintu masuk ----------
@@ -197,7 +200,7 @@ async function bootstrap_(db, u) {
     db_.privat.push({ id: r.id, tgl: r.tgl, mulai: r.mulai, selesai: r.selesai, nia: r.nia, nama: nm[r.nia] || '', pel: r.pel, lokasi: r.lokasi || '', tarif: Number(r.tarif) || 0, status: r.status, bayar: r.bayar, catatan: r.catatan || '', oleh: r.oleh || '' });
   });
   akun.forEach(a => { if (a.peran === 'Pelatih' && a.nama) db_.pelatih.push(a.nama); });
-  if (!(u.peran === 'Pelatih' && !CFG.PELATIH_BOLEH_ADMINISTRASI)) {
+  if (isAdmin || isAtlet) { // data SPP dan pembayaran: administrator, dan atlet untuk miliknya sendiri
     const dibayar = {}; bayar.forEach(b => { dibayar[b.id] = (dibayar[b.id] || 0) + (Number(b.jumlah) || 0); });
     const niaSpp = {};
     spp.forEach(r => {
@@ -209,7 +212,9 @@ async function bootstrap_(db, u) {
       const nia = niaSpp[b.id]; if (!b.id || !nia || (isAtlet && nia !== u.nia)) return;
       db_.bayar.push({ tgl: b.tgl, id: b.id, nia, jumlah: Number(b.jumlah) || 0, metode: b.metode, ref: b.ref || '' });
     });
-    if (!isAtlet) daftar.forEach(r => {
+  }
+  if (!isAtlet && (isAdmin || CFG.PELATIH_BOLEH_ADMINISTRASI)) {
+    daftar.forEach(r => {
       if (!r.id) return;
       const usia = r.lahir ? Math.floor((Date.parse(td) - Date.parse(r.lahir)) / 31557600000) : 0;
       db_.pendaftaran.push({ id: r.id, tgl: r.tgl || '', nama: r.nama, lp: r.lp, lahir: r.lahir || '', usia, ortu: r.ortu, hp: r.hp, alamat: r.alamat, status: r.status, nia: r.nia || '', catatan: r.catatan || '' });
@@ -380,7 +385,7 @@ actions.tolakPendaftaran = async (db, u, p) => {
 };
 
 actions.generateSPP = async (db, u, p) => {
-  needAdmin_(u);
+  needAdminSaja_(u);
   if (!/^\d{4}-\d{2}$/.test(String(p.periode))) throw new Error('Periode harus berformat YYYY-MM.');
   const nominal = Number(p.nominal);
   if (!(nominal > 0) || nominal > 100000000) throw new Error('Nominal tidak valid.');
@@ -397,7 +402,7 @@ actions.generateSPP = async (db, u, p) => {
 };
 
 actions.catatBayar = async (db, u, p) => {
-  needAdmin_(u);
+  needAdminSaja_(u);
   const jumlah = Number(p.jumlah);
   if (!(jumlah > 0)) throw new Error('Jumlah pembayaran tidak valid.');
   if (['Tunai', 'Transfer', 'QRIS'].indexOf(p.metode) < 0) throw new Error('Metode tidak valid.');
@@ -544,7 +549,7 @@ actions.statusPrivat = async (db, u, p) => {
 };
 
 actions.bayarPrivat = async (db, u, p) => {
-  needAdmin_(u);
+  needAdminSaja_(u);
   const r = (await db.all('privat')).find(x => x.id === p.id);
   if (!r) throw new Error('Kelas privat tidak ditemukan.');
   if (['Dibatalkan', 'Ditolak'].indexOf(r.status) >= 0) throw new Error('Kelas privat ini tidak dikenai biaya.');
